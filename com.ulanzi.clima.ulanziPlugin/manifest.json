@@ -1,0 +1,37 @@
+{
+  "Author": "Rafael Felipe Knevels",
+  "Name": "Previsão do Tempo",
+  "Description": "Exibe temperatura e condição climática atual no Ulanzi D200X",
+  "Icon": "resources/icon.png",
+  "Version": "1.0.0",
+  "Category": "Clima",
+  "Type": "JavaScript",
+  "CodePath": "plugin/index.html",
+  "UUID": "com.ulanzi.ulanzistudio.clima",
+  "Actions": [
+    {
+      "Name": "Clima Atual",
+      "Icon": "resources/action-icon.png",
+      "UUID": "com.ulanzi.ulanzistudio.clima.atual",
+      "PropertyInspectorPath": "property-inspector/inspector.html",
+      "Controllers": ["Keypad"],
+      "Devices": [],
+      "States": [
+        {
+          "Name": "Default",
+          "Image": "resources/action-icon.png"
+        }
+      ]
+    }
+  ],
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "10.11"
+    }
+  ]
+}

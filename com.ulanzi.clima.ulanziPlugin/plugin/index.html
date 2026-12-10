@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Scripts obrigatórios do SDK na ordem correta -->
+  <script src="../libs/js/constants.js"></script>
+  <script src="../libs/js/eventEmitter.js"></script>
+  <script src="../libs/js/timers.js"></script>
+  <script src="../libs/js/utils.js"></script>
+  <script src="../libs/js/ulanziApi.js"></script>
+</head>
+<body>
+  <canvas id="canvas" width="200" height="200" style="display:none;"></canvas>
+  <script>
+    const instancias = new Map();
+
+    // Conecta ao UlanziStudio usando o UUID principal do Plugin (4 segmentos)
+    $UD.connect('com.ulanzi.ulanzistudio.clima');
+
+    $UD.onConnected(() => {
+      console.log('Plugin de Clima conectado com sucesso ao UlanziStudio!');
+    });
+
+    // Quando o botão é adicionado ao deck
+    $UD.onAdd((msg) => {
+      iniciarTecla(msg.context, msg.param || {});
+    });
+
+    // Quando recebe parâmetros atualizados do Property Inspector
+    $UD.onParamFromPlugin((msg) => {
+      iniciarTecla(msg.context, msg.param || {});
+    });
+
+    // Quando pressiona a tecla física do D200X
+    $UD.onRun((msg) => {
+      const item = instancias.get(msg.context);
+      if (item) {
+        atualizarClima(msg.context, item.cfg);
+      }
+    });
+
+    // Quando o botão é removido do deck
+    $UD.onClear((msg) => {
+      const item = instancias.get(msg.context);
+      if (item && item.timer) {
+        clearInterval(item.timer);
+      }
+      instancias.delete(msg.context);
+    });
+
+    function iniciarTecla(context, cfg) {
+      const anterior = instancias.get(context);
+      if (anterior && anterior.timer) {
+        clearInterval(anterior.timer);
+      }
+
+      const configFinal = {
+        cidade: cfg.cidade || 'Curitiba',
+        lat: Number(cfg.lat) || -25.4284,
+        lon: Number(cfg.lon) || -49.2733
+      };
+
+      atualizarClima(context, configFinal);
+
+      // Atualiza a cada 15 minutos
+      const timer = setInterval(() => {
+        atualizarClima(context, configFinal);
+      }, 15 * 60 * 1000);
+
+      instancias.set(context, { cfg: configFinal, timer });
+    }
+
+    async function atualizarClima(context, { cidade, lat, lon }) {
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&timezone=auto`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        const temp = Math.round(data.current.temperature_2m);
+        const emoji = obterEmojiClima(data.current.weather_code);
+        const base64 = desenharTecla(cidade, `${temp}°C`, emoji);
+
+        // Envia a imagem para a tela do botão
+        $UD.setBaseDataIcon(context, base64, '');
+      } catch (err) {
+        console.error('Erro ao buscar clima:', err);
+        $UD.logMessage(`Erro clima: ${err.message}`, 'error');
+        $UD.showAlert(context);
+      }
+    }
+
+    function obterEmojiClima(code) {
+      if (code === 0) return '☀️';
+      if (code <= 3) return '⛅';
+      if (code <= 48) return '🌫️';
+      if (code <= 67) return '🌧️';
+      if (code <= 77) return '❄️';
+      if (code <= 82) return '🌦️';
+      return '⛈️';
+    }
+
+    function desenharTecla(cidade, temp, emoji) {
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+
+      // Fundo degradê suave e moderno
+      const grad = ctx.createLinearGradient(0, 0, 0, 200);
+      grad.addColorStop(0, '#1a2a44');
+      grad.addColorStop(1, '#0e1726');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 200, 200);
+
+      // Ícone do tempo
+      ctx.font = '64px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(emoji, 100, 65);
+
+      // Temperatura
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 44px sans-serif';
+      ctx.fillText(temp, 100, 132);
+
+      // Nome da cidade
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '18px sans-serif';
+      ctx.fillText(cidade.substring(0, 14), 100, 172);
+
+      return canvas.toDataURL('image/png');
+    }
+  </script>
+</body>
+</html>

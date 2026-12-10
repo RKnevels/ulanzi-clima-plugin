@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="../libs/css/uspi.css" />
+  <script src="../libs/js/constants.js"></script>
+  <script src="../libs/js/eventEmitter.js"></script>
+  <script src="../libs/js/timers.js"></script>
+  <script src="../libs/js/utils.js"></script>
+  <script src="../libs/js/ulanziApi.js"></script>
+  <style>
+    #status {
+      margin-top: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      border-radius: 4px;
+      display: none;
+    }
+    #status.ok {
+      display: block;
+      background: #14532d;
+      color: #dcfce7;
+    }
+    #status.erro {
+      display: block;
+      background: #7f1d1d;
+      color: #fee2e2;
+    }
+  </style>
+</head>
+<body>
+  <div class="uspi-wrapper">
+    <div class="uspi-item">
+      <div class="uspi-item-label">Cidade</div>
+      <input id="cidade" class="uspi-item-value" type="text" placeholder="Ex: Curitiba" />
+    </div>
+    <div class="uspi-item">
+      <button id="salvar" class="uspi-item-value">Salvar Cidade</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById('status');
+
+    function mostrarStatus(texto, tipo) {
+      statusEl.textContent = texto;
+      statusEl.className = tipo; // 'ok' ou 'erro'
+    }
+
+    $UD.connect('com.ulanzi.ulanzistudio.clima.atual');
+
+    $UD.onConnected(() => {
+      const params = $UD.getParams() || {};
+      if (params.cidade) {
+        document.getElementById('cidade').value = params.cidade;
+      }
+    });
+
+    document.getElementById('salvar').addEventListener('click', async () => {
+      const cidade = document.getElementById('cidade').value.trim();
+      if (!cidade) {
+        mostrarStatus('Digite o nome de uma cidade.', 'erro');
+        return;
+      }
+
+      const btn = document.getElementById('salvar');
+      btn.textContent = 'Buscando...';
+      btn.disabled = true;
+      statusEl.style.display = 'none';
+
+      try {
+        const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cidade)}&count=1&language=pt`);
+        if (!geoRes.ok) throw new Error(`HTTP ${geoRes.status}`);
+
+        const geoData = await geoRes.json();
+        const local = geoData.results?.[0];
+
+        if (!local) {
+          mostrarStatus('Cidade não encontrada.', 'erro');
+          return;
+        }
+
+        $UD.sendParamFromPlugin({
+          cidade: local.name,
+          lat: local.latitude,
+          lon: local.longitude
+        });
+
+        mostrarStatus(`Configurado para ${local.name} (${local.latitude.toFixed(2)}, ${local.longitude.toFixed(2)})`, 'ok');
+      } catch (err) {
+        mostrarStatus(`Erro: ${err.message}`, 'erro');
+      } finally {
+        btn.textContent = 'Salvar Cidade';
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

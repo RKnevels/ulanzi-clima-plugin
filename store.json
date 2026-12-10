@@ -1,0 +1,14 @@
+{
+  "cover": "resources/cover.png",
+  "screenshots": [
+    "resources/cover.png"
+  ],
+  "longDescription": "Clima local",
+  "deviceTypes": [
+    "deck"
+  ],
+  "tags": [
+    "Clima",
+    "weather"
+  ]
+}
